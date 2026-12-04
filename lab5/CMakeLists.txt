@@ -4,7 +4,7 @@ project(lab5 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(lab5 main.cpp)
+add_executable(lab5 main.cpp functions.cpp)
 
 add_custom_target(run_lab5
     COMMAND $<TARGET_FILE:lab5>

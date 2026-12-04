@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+#include "functions.hpp"
+
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -11,18 +13,6 @@
 #endif
 #include <windows.h>
 #endif
-
-namespace mathUtils {
-
-// Возвращает наибольшее из трёх целых чисел.
-int maxOfThree(int first, int second, int third) {
-    int maximum = first;
-    if (second > maximum) maximum = second;
-    if (third > maximum) maximum = third;
-    return maximum;
-}
-
-} // namespace mathUtils
 
 int main() {
 #ifdef _WIN32
