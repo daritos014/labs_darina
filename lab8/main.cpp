@@ -2,156 +2,162 @@
 #include <cctype>
 #include <fstream>
 #include <iostream>
-#include <map>
-#include <set>
 #include <string>
+#include <utility>
 #include <vector>
-
 using namespace std;
-
-char low(char ch) {
-    return static_cast<char>(tolower(static_cast<unsigned char>(ch)));
-}
-
-bool vowel(char ch) {
-    ch = low(ch);
-    return ch == 'a' || ch == 'e' || ch == 'i' || ch == 'o' || ch == 'u';
-}
-
-string lower(string text) {
-    for (char& ch : text) ch = low(ch);
-    return text;
-}
-
-vector<string> splitWords(const string& text) {
-    vector<string> words;
-    string word;
-    for (char ch : text) {
-        if (isalpha(static_cast<unsigned char>(ch))) word += ch;
-        else if (!word.empty()) {
-            words.push_back(word);
-            word.clear();
-        }
-    }
-    if (!word.empty()) words.push_back(word);
-    return words;
-}
-
-string readFile(const string& name) {
-    ifstream file(name);
+struct Word {
+    size_t pos;
     string text;
-    char ch;
-    while (file.get(ch)) text += ch;
-    return text;
+    Word(size_t p, string t) : pos(p), text(move(t)) {}
+};
+char low(char c) { // символ строки -> нижний регистр
+    return static_cast<char>(tolower(static_cast<unsigned char>(c)));
 }
-
-void task1() {
-    map<int, set<string>> table;
-    for (string word : splitWords(readFile("input.txt"))) {
-        word = lower(word);
-        int pairs = 0;
-        for (size_t i = 1; i < word.size(); ++i) {
-            if (vowel(word[i - 1]) && vowel(word[i])) ++pairs;
-        }
-        if (pairs > 0) table[pairs].insert(word);
-    }
-    ofstream out("result1.txt");
-    for (auto it = table.rbegin(); it != table.rend(); ++it) {
-        for (const string& word : it->second) {
-            out << word << '\t' << it->first << '\n';
-        }
-    }
+bool vowel(char c) { // символ строки: гласная или нет
+    c = low(c);
+    return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u';
 }
-
-bool sameVowels(const string& word) {
-    set<char> seen;
-    for (char ch : word) {
-        if (vowel(ch) && !seen.insert(low(ch)).second) return true;
-    }
-    return false;
+string lower(string s) { // строка целиком -> нижний регистр
+    for (char& c : s) c = low(c);
+    return s;
 }
-
-void task2() {
-    cout << "Введите английский текст: ";
-    string text;
-    getline(cin, text);
-    vector<string> words = splitWords(text);
-    bool removeConsonants = any_of(words.begin(), words.end(), sameVowels);
-    vector<string> result;
-    for (const string& word : words) {
-        string changed;
-        if (removeConsonants) {
-            for (char ch : word) {
-                if (vowel(ch)) changed += ch;
-            }
-            if (!changed.empty()) result.push_back(changed);
-        } else if (count_if(word.begin(), word.end(), vowel) >= 3) {
-            for (char ch : word) {
-                changed += ch;
-                if (vowel(ch)) changed += ch;
-            }
-            result.push_back(changed);
-        } else {
-            result.push_back(word);
-        }
+vector<Word> split(const string& s) { // строка -> слова с позициями
+    vector<Word> ws;
+    ws.reserve(s.size() / 2 + 1); // память под слова заранее
+    size_t st = 0;
+    for (size_t i = 0; i <= s.size(); ++i) {
+        if (i < s.size() && isalpha(static_cast<unsigned char>(s[i]))) continue; // внутри слова
+        if (i > st) ws.emplace_back(st, s.substr(st, i - st)); // конец слова -> подстрока
+        st = i + 1;
     }
-    sort(result.begin(), result.end(), [](const string& a, const string& b) {
-        return lower(a) < lower(b);
+    return ws;
+}
+string readFile(const string& fn) { // файл -> строка
+    ifstream f(fn);
+    string s;
+    f.seekg(0, ios::end);
+    streamsize len = f.tellg();
+    f.seekg(0, ios::beg);
+    if (len > 0) s.reserve(static_cast<size_t>(len)); // память под всю строку
+    char c;
+    while (f.get(c)) s += c; // дописываем символы в строку
+    return s;
+}
+void task1(const vector<Word>& ws) {
+    vector<pair<int, string>> res;
+    res.reserve(ws.size());
+    for (const Word& w : ws) {
+        string str = lower(w.text); // слово-строка в нижнем регистре
+        int p = 0;
+        for (size_t i = 1; i < str.size(); ++i) {
+            if (vowel(str[i - 1]) && vowel(str[i])) ++p; // пары соседних гласных в строке
+        }
+        if (p == 0) continue;
+        bool dup = false;
+        for (const auto& e : res) {
+            if (e.second == str) { dup = true; break; } // одинаковые строки-слова не дублируем
+        }
+        if (!dup) res.emplace_back(p, str);
+    }
+    sort(res.begin(), res.end(), [](const auto& a, const auto& b) {
+        if (a.first != b.first) return a.first > b.first;
+        return a.second < b.second;
     });
-    for (const string& word : result) cout << word << ' ';
+    ofstream out("result1.txt");
+    for (size_t i = 0; i < res.size() && i < 2000; ++i) {
+        out << res[i].second << '\t' << res[i].first << '\n';
+    }
+}
+void task2(const vector<Word>& ws) {
+    const string vw = "aeiou";
+    bool del = false;
+    for (const Word& w : ws) {
+        bool seen[5] = {};
+        for (char c : w.text) {
+            size_t j = vw.find(low(c));
+            if (j == string::npos) continue;
+            if (seen[j]) { del = true; break; } // повтор гласной в строке слова
+            seen[j] = true;
+        }
+        if (del) break;
+    }
+    vector<string> res;
+    res.reserve(ws.size());
+    for (const Word& w : ws) {
+        string t;
+        if (del) {
+            t.reserve(w.text.size());
+            for (char c : w.text) if (vowel(c)) t += c; // из строки оставляем гласные
+            if (!t.empty()) res.emplace_back(move(t));
+        } else {
+            int k = 0;
+            for (char c : w.text) k += vowel(c); // считаем гласные в строке
+            if (k >= 3) {
+                t.reserve(w.text.size() * 2);
+                for (char c : w.text) {
+                    t += c;
+                    if (vowel(c)) t += c; // гласная строка удваивается
+                }
+                res.emplace_back(move(t));
+            } else {
+                res.emplace_back(w.text);
+            }
+        }
+    }
+    sort(res.begin(), res.end(), [](const string& a, const string& b) {
+        return lower(a) < lower(b); // строки по алфавиту без учёта регистра
+    });
+    for (const string& s : res) cout << s << ' ';
     cout << '\n';
 }
-
-void task3() {
-    string text = readFile("input.txt");
-    vector<string> words = splitWords(text);
-    size_t maxLength = 0;
-    for (const string& word : words) maxLength = max(maxLength, word.size());
-    set<char> longestLetters;
-    for (const string& word : words) {
-        if (word.size() == maxLength) {
-            for (char ch : word) longestLetters.insert(low(ch));
+void task3(const string& s, const vector<Word>& ws) {
+    size_t maxLen = 0;
+    for (const Word& w : ws) {
+        if (w.text.size() > maxLen) maxLen = w.text.size(); // длина самой длинной строки
+    }
+    bool inMax[26] = {};
+    for (const Word& w : ws) {
+        if (w.text.size() == maxLen) {
+            for (char c : w.text) inMax[low(c) - 'a'] = true; // буквы этих строк
         }
     }
-    string result;
-    size_t copied = 0;
-    for (const string& word : words) {
-        size_t begin = text.find(word, copied);
-        result += text.substr(copied, begin - copied);
-        set<char> missing;
-        for (char ch : word) {
-            if (!longestLetters.count(low(ch))) missing.insert(low(ch));
-        }
-        if (missing.empty()) {
-            result += word;
-        } else {
-            for (char ch : word) {
-                result += static_cast<char>(toupper(static_cast<unsigned char>(ch)));
+    string res;
+    res.reserve(s.size() * 2);
+    size_t at = 0;
+    for (const Word& w : ws) {
+        res += s.substr(at, w.pos - at); // пробелы и знаки берём из исходной строки
+        bool used[26] = {};
+        string add;
+        add.reserve(26);
+        for (char c : w.text) {
+            int j = low(c) - 'a';
+            if (!inMax[j] && !used[j]) {
+                used[j] = true;
+                add += low(c); // буква строки, которой нет в длинных словах
             }
-            result += '(';
-            for (char ch : missing) result += ch;
-            result += ')';
         }
-        copied = begin + word.size();
+        if (add.empty()) {
+            res += w.text;
+        } else {
+            sort(add.begin(), add.end());
+            for (char c : w.text) {
+                res += static_cast<char>(toupper(static_cast<unsigned char>(c))); // строка заглавными
+            }
+            res += '(';
+            res += add;
+            res += ')';
+        }
+        at = w.pos + w.text.size();
     }
-    result += text.substr(copied);
+    res += s.substr(at);
     ofstream out("output.txt");
-    out << result;
+    out << res;
 }
-
 int main() {
-    int choice;
-    for (;;) {
-        cout << "\n1 - задача 1\n"
-                "2 - задача 2\n"
-                "3 - задача 3\n"
-                "0 - выход\n"
-                "Выбор: ";
-        if (!(cin >> choice)) break;
-        cin.ignore(10000, '\n');
-        if (choice == 0) break;
-        if (choice == 1) task1();
-        else if (choice == 2) task2();
-        else if (choice == 3) task3();
-    }
+    string s = readFile("input.txt");
+    vector<Word> ws = split(s);
+    task1(ws);
+    task2(ws);
+    task3(s, ws);
 }

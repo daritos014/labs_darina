@@ -1,114 +1,143 @@
-#include <iostream>
+#include <iostream>   // ввод с клавиатуры и вывод на экран
 
-struct Node {
-    int value;
-    Node* next;
+struct Node {         // узел односвязного списка
+    int value;        // число, хранящееся в узле
+    Node* next;       // указатель на следующий узел (nullptr — конец)
 };
 
-void pushBack(Node*& head, Node*& tail, int value) {
-    Node* node = new Node{value, nullptr};
-    if (head == nullptr) {
-        head = tail = node;
-    } else {
-        tail->next = node;
-        tail = node;
+// добавить число x в конец списка
+void push(Node*& h, Node*& t, int x) {   // h и t передаём по ссылке, чтобы менять их
+    Node* n = new Node{x, nullptr};      // создали узел: число x, следующий пока нет
+    if (h == nullptr) {                  // список был пустым
+        h = t = n;                       // новый узел стал и головой, и хвостом
+    } else {                             // в списке уже есть узлы
+        t->next = n;                     // привязали новый узел после старого хвоста
+        t = n;                           // хвостом стал новый узел
     }
 }
 
-void printList(Node* head) {
-    for (Node* cur = head; cur != nullptr; cur = cur->next) {
-        std::cout << cur->value;
-        if (cur->next != nullptr) std::cout << ' ';
+// вывести список на экран
+void print(Node* h) {                    // h — голова списка
+    for (Node* c = h; c; c = c->next) {  // идём по узлам от головы до конца
+        std::cout << c->value;           // печатаем число текущего узла
+        if (c->next) std::cout << ' ';   // пробел нужен только между числами
     }
-    std::cout << std::endl;
+    std::cout << '\n';                   // в конце перевод строки
 }
 
-void clearList(Node*& head) {
-    while (head != nullptr) {
-        Node* tmp = head;
-        head = head->next;
-        delete tmp;
+// удалить весь список и обнулить голову с хвостом
+void clear(Node*& h, Node*& t) {         // ссылки нужны, чтобы изменить h и t
+    while (h) {                          // пока список не пуст
+        Node* del = h;                   // запомнили узел, который удалим
+        h = h->next;                     // сдвинули голову вперёд
+        delete del;                      // освободили память удалённого узла
     }
+    t = nullptr;                         // хвост тоже стал пустым
 }
 
-bool isThreeDigitAllOdd(int n) {
-    if (n < 100 || n > 999) return false;
-    for (int x = n; x > 0; x /= 10) {
-        if ((x % 10) % 2 == 0) return false;
+// true, если n — трёхзначное число, все цифры которого нечётные
+bool odd3(int n) {
+    if (n < 100 || n > 999) return false; // вне диапазона 100..999 — сразу false
+    for (int x = n; x > 0; x /= 10) {     // перебираем цифры справа налево
+        if (x % 10 % 2 == 0) return false; // встретилась чётная цифра — false
     }
-    return true;
+    return true;                          // все три цифры нечётные
 }
 
-bool hasThreeDigitAllOdd(Node* head) {
-    for (Node* cur = head; cur != nullptr; cur = cur->next) {
-        if (isThreeDigitAllOdd(cur->value)) return true;
+// есть ли в списке трёхзначное число из нечётных цифр
+bool hasOdd3(Node* h) {
+    for (Node* c = h; c; c = c->next)     // проходим по всем узлам
+        if (odd3(c->value)) return true;  // нашли первое такое — хватит
+    return false;                         // дошли до конца, ничего не нашли
+}
+
+// есть ли цифра 8 в числе n
+bool has8(int n) {
+    for (int x = n; x > 0; x /= 10)       // перебираем цифры числа
+        if (x % 10 == 8) return true;     // нашли 8
+    return false;                         // цифры 8 нет
+}
+
+// первая (старшая) цифра числа
+int lead(int n) {
+    while (n >= 10) n /= 10;              // отбрасываем цифры справа, пока не останется одна
+    return n;                             // оставшаяся цифра и есть первая
+}
+
+// слить две уже отсортированные половинки в один список
+Node* merge(Node* a, Node* b) {
+    Node d{0, nullptr};                   // фиктивная голова, чтобы удобно строить результат
+    Node* t = &d;                         // t — последний узел результата
+    while (a && b) {                      // пока в обеих половинках есть узлы
+        if (lead(a->value) >= lead(b->value)) { // '>=' сохраняет порядок равных (стабильность)
+            t->next = a; a = a->next;     // берём узел из левой половинки
+        } else {
+            t->next = b; b = b->next;     // берём узел из правой половинки
+        }
+        t = t->next;                      // сдвигаем конец результата
     }
-    return false;
+    t->next = a ? a : b;                  // приклеиваем остаток одной половинки целиком
+    return d.next;                        // вернуть настоящую голову результата
 }
 
-int firstDigit(int n) {
-    while (n >= 10) n /= 10;
-    return n;
+// сортировка слиянием прямо на узлах списка
+Node* sort(Node* h) {
+    if (!h || !h->next) return h;         // пустой список или один узел уже отсортирован
+    Node* s = h;                          // медленный указатель дойдёт до середины
+    Node* f = h->next;                    // быстрый указатель идёт в два раза быстрее
+    while (f && f->next) {                // пока быстрый не дошёл до конца
+        s = s->next;                      // медленный сдвинулся на 1 узел
+        f = f->next->next;                // быстрый сдвинулся на 2 узла
+    }
+    Node* m = s->next;                    // m — начало правой половинки
+    s->next = nullptr;                    // разрезаем список пополам
+    return merge(sort(h), sort(m));       // сортируем половинки и сливаем их
 }
 
-void sortByFirstDigitDesc(Node* head) {
-    for (bool swapped = true; swapped;) {
-        swapped = false;
-        for (Node* cur = head; cur != nullptr && cur->next != nullptr; cur = cur->next) {
-            if (firstDigit(cur->value) < firstDigit(cur->next->value)) {
-                int tmp = cur->value;
-                cur->value = cur->next->value;
-                cur->next->value = tmp;
-                swapped = true;
-            }
+// упорядочить список по невозрастанию первой цифры
+void sortDesc(Node*& h, Node*& t) {
+    h = sort(h);                          // перевязали узлы в нужном порядке
+    t = h;                                // ищем новый хвост
+    while (t && t->next) t = t->next;     // идём до последнего узла
+}
+
+// удалить числа без цифры 8, а остальные продублировать
+void filter8(Node*& h, Node*& t) {
+    Node d{0, h};                         // фиктивная голова перед списком
+    Node* p = &d;                         // p — последний оставленный узел
+    Node* c = h;                          // c — текущий узел
+    while (c) {                           // проходим по всем узлам
+        if (!has8(c->value)) {            // цифры 8 нет — узел удаляем
+            Node* del = c;                // запомнили узел перед удалением
+            c = c->next;                  // сначала сдвинулись вперёд
+            delete del;                   // теперь можно удалить узел
+            p->next = c;                  // связали предыдущий узел со следующим
+        } else {                          // цифра 8 есть — оставляем и дублируем
+            Node* cp = new Node{c->value, c->next}; // копия сразу после c
+            c->next = cp;                 // вставили копию в список
+            p = cp;                       // копия стала последним сохранённым узлом
+            c = cp->next;                 // продолжили с узла, шедшего после оригинала
         }
     }
-}
-
-bool hasDigit8(int n) {
-    for (int x = n; x > 0; x /= 10) {
-        if (x % 10 == 8) return true;
-    }
-    return false;
-}
-
-void removeWithout8AndDuplicate(Node*& head) {
-    while (head != nullptr && !hasDigit8(head->value)) {
-        Node* tmp = head;
-        head = head->next;
-        delete tmp;
-    }
-
-    for (Node* cur = head; cur != nullptr; cur = cur->next->next) {
-        Node* dup = new Node{cur->value, cur->next};
-        cur->next = dup;
-
-        while (dup->next != nullptr && !hasDigit8(dup->next->value)) {
-            Node* tmp = dup->next;
-            dup->next = tmp->next;
-            delete tmp;
-        }
-    }
+    h = d.next;                           // новая голова списка
+    t = (p == &d) ? nullptr : p;          // новый хвост (nullptr, если удалили всё)
 }
 
 int main() {
-    Node* head = nullptr;
-    Node* tail = nullptr;
+    Node* h = nullptr;                    // голова списка пока пуста
+    Node* t = nullptr;                    // хвост списка пока пуст
 
-    int x;
-    while (std::cin >> x) {
-        pushBack(head, tail, x);
-    }
+    for (int x; std::cin >> x;)           // читаем натуральные числа до конца ввода
+        push(h, t, x);                    // каждое число добавляем в конец списка
 
-    if (head == nullptr) return 0;
+    if (!h) return 0;                     // пустой ввод — ничего не выводим
 
-    if (hasThreeDigitAllOdd(head)) {
-        removeWithout8AndDuplicate(head);
-    } else {
-        sortByFirstDigitDesc(head);
-    }
+    if (hasOdd3(h))                       // если есть 3-значное из нечётных цифр
+        filter8(h, t);                    // удаляем без 8 и дублируем остальные
+    else                                  // иначе
+        sortDesc(h, t);                   // сортируем по невозрастанию первой цифры
 
-    printList(head);
-    clearList(head);
-    return 0;
+    print(h);                             // выводим получившуюся последовательность
+    clear(h, t);                          // освобождаем память списка
+    return 0;                             // успешное завершение
 }
