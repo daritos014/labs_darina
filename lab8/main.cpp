@@ -1,163 +1,163 @@
-#include <algorithm>
-#include <cctype>
-#include <fstream>
-#include <iostream>
-#include <string>
-#include <utility>
-#include <vector>
-using namespace std;
-struct Word {
-    size_t pos;
-    string text;
-    Word(size_t p, string t) : pos(p), text(move(t)) {}
+#include <algorithm> // алгоритмы: sort, max
+#include <cctype> // функции для символов: tolower, toupper, isalpha
+#include <fstream> // работа с файлами: ifstream, ofstream
+#include <iostream> // ввод/вывод в консоль: cout
+#include <string> // строки std::string
+#include <utility> // move для перемещения строк
+#include <vector> // динамический массив vector
+using namespace std; // чтобы не писать std::
+struct Word { // структура для хранения слова и его позиции в тексте
+    size_t pos; // позиция начала слова в исходной строке
+    string text; // само слово
+    Word(size_t p, string t) : pos(p), text(move(t)) {} // конструктор: сохраняет позицию и текст
 };
-char low(char c) { // символ строки -> нижний регистр
-    return static_cast<char>(tolower(static_cast<unsigned char>(c)));
+char low(char c) { // переводит один символ в нижний регистр
+    return static_cast<char>(tolower(static_cast<unsigned char>(c))); // приводим к unsigned char и делаем букву строчной
 }
-bool vowel(char c) { // символ строки: гласная или нет
-    c = low(c);
-    return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u';
+bool vowel(char c) { // проверяет, является ли символ гласной буквой
+    c = low(c); // сначала переводим символ в нижний регистр
+    return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; // сравниваем с английскими гласными
 }
-string lower(string s) { // строка целиком -> нижний регистр
-    for (char& c : s) c = low(c);
-    return s;
+string lower(string s) { // переводит всю строку в нижний регистр
+    for (char& c : s) c = low(c); // проходим по каждому символу строки и делаем его строчным
+    return s; // возвращаем преобразованную строку
 }
-vector<Word> split(const string& s) { // строка -> слова с позициями
-    vector<Word> ws;
-    ws.reserve(s.size() / 2 + 1); // память под слова заранее
-    size_t st = 0;
-    for (size_t i = 0; i <= s.size(); ++i) {
-        if (i < s.size() && isalpha(static_cast<unsigned char>(s[i]))) continue; // внутри слова
-        if (i > st) ws.emplace_back(st, s.substr(st, i - st)); // конец слова -> подстрока
-        st = i + 1;
+vector<Word> split(const string& s) { // разбивает строку на слова
+    vector<Word> ws; // вектор для найденных слов
+    ws.reserve(s.size() / 2 + 1); // заранее резервируем память, чтобы избежать лишних перераспределений
+    size_t st = 0; // индекс начала текущего слова
+    for (size_t i = 0; i <= s.size(); ++i) { // идём по строке, включая позицию после последнего символа
+        if (i < s.size() && isalpha(static_cast<unsigned char>(s[i]))) continue; // если это буква, продолжаем текущее слово
+        if (i > st) ws.emplace_back(st, s.substr(st, i - st)); // если слово закончилось, сохраняем позицию и подстроку
+        st = i + 1; // следующий символ может быть началом нового слова
     }
-    return ws;
+    return ws; // возвращаем список слов
 }
-string readFile(const string& fn) { // файл -> строка
-    ifstream f(fn);
-    string s;
-    f.seekg(0, ios::end);
-    streamsize len = f.tellg();
-    f.seekg(0, ios::beg);
-    if (len > 0) s.reserve(static_cast<size_t>(len)); // память под всю строку
-    char c;
-    while (f.get(c)) s += c; // дописываем символы в строку
-    return s;
+string readFile(const string& fn) { // читает весь файл в одну строку
+    ifstream f(fn); // открываем файл для чтения
+    string s; // сюда будем складывать содержимое файла
+    f.seekg(0, ios::end); // переходим в конец файла
+    streamsize len = f.tellg(); // узнаём размер файла
+    f.seekg(0, ios::beg); // возвращаемся в начало файла
+    if (len > 0) s.reserve(static_cast<size_t>(len)); // резервируем память под весь текст
+    char c; // переменная для одного символа
+    while (f.get(c)) s += c; // читаем файл посимвольно и дописываем в строку
+    return s; // возвращаем прочитанный текст
 }
-void task1(const vector<Word>& ws) {
-    vector<pair<int, string>> res;
-    res.reserve(ws.size());
-    for (const Word& w : ws) {
-        string str = lower(w.text); // слово-строка в нижнем регистре
-        int p = 0;
-        for (size_t i = 1; i < str.size(); ++i) {
-            if (vowel(str[i - 1]) && vowel(str[i])) ++p; // пары соседних гласных в строке
+void task1(const vector<Word>& ws) { // задача 1: найти слова с наибольшим числом пар гласных
+    vector<pair<int, string>> res; // список результатов: количество пар и слово
+    res.reserve(ws.size()); // резервируем память под возможное число слов
+    for (const Word& w : ws) { // перебираем все слова из текста
+        string str = lower(w.text); // переводим слово в нижний регистр для сравнения
+        int p = 0; // счётчик пар рядом стоящих гласных
+        for (size_t i = 1; i < str.size(); ++i) { // идём по строке слова со второго символа
+            if (vowel(str[i - 1]) && vowel(str[i])) ++p; // если два соседних символа гласные, увеличиваем счётчик
         }
-        if (p == 0) continue;
-        bool dup = false;
-        for (const auto& e : res) {
-            if (e.second == str) { dup = true; break; } // одинаковые строки-слова не дублируем
+        if (p == 0) continue; // если пар гласных нет, пропускаем слово
+        bool dup = false; // признак, что такое слово уже было
+        for (const auto& e : res) { // проверяем уже найденные слова
+            if (e.second == str) { dup = true; break; } // если слово повторяется, отмечаем дубликат
         }
-        if (!dup) res.emplace_back(p, str);
+        if (!dup) res.emplace_back(p, str); // добавляем только новое слово
     }
-    sort(res.begin(), res.end(), [](const auto& a, const auto& b) {
-        if (a.first != b.first) return a.first > b.first;
-        return a.second < b.second;
+    sort(res.begin(), res.end(), [](const auto& a, const auto& b) { // сортируем результаты
+        if (a.first != b.first) return a.first > b.first; // сначала по убыванию количества пар
+        return a.second < b.second; // при равенстве пар сортируем слова по алфавиту
     });
-    ofstream out("result1.txt");
-    for (size_t i = 0; i < res.size() && i < 2000; ++i) {
-        out << res[i].second << '\t' << res[i].first << '\n';
+    ofstream out("result1.txt"); // открываем файл для записи результата
+    for (size_t i = 0; i < res.size() && i < 2000; ++i) { // выводим не больше 2000 слов
+        out << res[i].second << '\t' << res[i].first << '\n'; // записываем слово и количество пар
     }
 }
-void task2(const vector<Word>& ws) {
-    const string vw = "aeiou";
-    bool del = false;
-    for (const Word& w : ws) {
-        bool seen[5] = {};
-        for (char c : w.text) {
-            size_t j = vw.find(low(c));
-            if (j == string::npos) continue;
-            if (seen[j]) { del = true; break; } // повтор гласной в строке слова
-            seen[j] = true;
+void task2(const vector<Word>& ws) { // задача 2: удалить согласные или продублировать гласные
+    const string vw = "aeiou"; // строка с гласными для поиска индекса
+    bool del = false; // флаг: нужно ли удалять согласные
+    for (const Word& w : ws) { // проверяем все слова текста
+        bool seen[5] = {}; // массив отметок для гласных a,e,i,o,u
+        for (char c : w.text) { // перебираем символы слова
+            size_t j = vw.find(low(c)); // ищем символ среди гласных
+            if (j == string::npos) continue; // если это не гласная, пропускаем
+            if (seen[j]) { del = true; break; } // если такая гласная уже встречалась, условие выполнено
+            seen[j] = true; // отмечаем гласную как встретившуюся
         }
-        if (del) break;
+        if (del) break; // если нашли нужное слово, дальше можно не проверять
     }
-    vector<string> res;
-    res.reserve(ws.size());
-    for (const Word& w : ws) {
-        string t;
-        if (del) {
-            t.reserve(w.text.size());
-            for (char c : w.text) if (vowel(c)) t += c; // из строки оставляем гласные
-            if (!t.empty()) res.emplace_back(move(t));
-        } else {
-            int k = 0;
-            for (char c : w.text) k += vowel(c); // считаем гласные в строке
-            if (k >= 3) {
-                t.reserve(w.text.size() * 2);
-                for (char c : w.text) {
-                    t += c;
-                    if (vowel(c)) t += c; // гласная строка удваивается
+    vector<string> res; // список преобразованных слов
+    res.reserve(ws.size()); // резервируем память под результат
+    for (const Word& w : ws) { // обрабатываем каждое слово
+        string t; // новая строка для изменённого слова
+        if (del) { // если в тексте есть слово с двумя одинаковыми гласными
+            t.reserve(w.text.size()); // резервируем память под новую строку
+            for (char c : w.text) if (vowel(c)) t += c; // оставляем в строке только гласные
+            if (!t.empty()) res.emplace_back(move(t)); // добавляем слово, если после удаления что-то осталось
+        } else { // если одинаковых гласных в одном слове не найдено
+            int k = 0; // счётчик гласных в слове
+            for (char c : w.text) k += vowel(c); // считаем количество гласных
+            if (k >= 3) { // если гласных не меньше трёх
+                t.reserve(w.text.size() * 2); // резервируем память с запасом под дублирование
+                for (char c : w.text) { // идём по символам слова
+                    t += c; // добавляем текущий символ
+                    if (vowel(c)) t += c; // если символ гласный, добавляем его ещё раз
                 }
-                res.emplace_back(move(t));
-            } else {
-                res.emplace_back(w.text);
+                res.emplace_back(move(t)); // сохраняем преобразованное слово
+            } else { // если гласных меньше трёх
+                res.emplace_back(w.text); // оставляем слово без изменений
             }
         }
     }
-    sort(res.begin(), res.end(), [](const string& a, const string& b) {
-        return lower(a) < lower(b); // строки по алфавиту без учёта регистра
+    sort(res.begin(), res.end(), [](const string& a, const string& b) { // сортируем строки результата
+        return lower(a) < lower(b); // сравниваем слова по алфавиту без учёта регистра
     });
-    for (const string& s : res) cout << s << ' ';
-    cout << '\n';
+    for (const string& s : res) cout << s << ' '; // выводим полученные слова через пробел
+    cout << '\n'; // переводим строку после вывода
 }
-void task3(const string& s, const vector<Word>& ws) {
-    size_t maxLen = 0;
-    for (const Word& w : ws) {
-        if (w.text.size() > maxLen) maxLen = w.text.size(); // длина самой длинной строки
+void task3(const string& s, const vector<Word>& ws) { // задача 3: пометить слова с буквами не из самых длинных слов
+    size_t maxLen = 0; // длина самого длинного слова
+    for (const Word& w : ws) { // ищем максимальную длину слова
+        if (w.text.size() > maxLen) maxLen = w.text.size(); // обновляем максимум, если нашли слово длиннее
     }
-    bool inMax[26] = {};
-    for (const Word& w : ws) {
-        if (w.text.size() == maxLen) {
-            for (char c : w.text) inMax[low(c) - 'a'] = true; // буквы этих строк
+    bool inMax[26] = {}; // отметки букв, которые есть в самых длинных словах
+    for (const Word& w : ws) { // снова перебираем слова
+        if (w.text.size() == maxLen) { // берём только слова максимальной длины
+            for (char c : w.text) inMax[low(c) - 'a'] = true; // отмечаем каждую букву такого слова
         }
     }
-    string res;
-    res.reserve(s.size() * 2);
-    size_t at = 0;
-    for (const Word& w : ws) {
-        res += s.substr(at, w.pos - at); // пробелы и знаки берём из исходной строки
-        bool used[26] = {};
-        string add;
-        add.reserve(26);
-        for (char c : w.text) {
-            int j = low(c) - 'a';
-            if (!inMax[j] && !used[j]) {
-                used[j] = true;
-                add += low(c); // буква строки, которой нет в длинных словах
+    string res; // строка для итогового текста
+    res.reserve(s.size() * 2); // резервируем память с запасом под скобки и заглавные буквы
+    size_t at = 0; // позиция, до которой исходный текст уже скопирован
+    for (const Word& w : ws) { // обрабатываем слова по порядку
+        res += s.substr(at, w.pos - at); // копируем кусок исходной строки между словами без изменений
+        bool used[26] = {}; // отметки букв, которые уже добавлены в скобки
+        string add; // строка с найденными буквами для скобок
+        add.reserve(26); // максимум 26 разных букв
+        for (char c : w.text) { // проверяем каждую букву слова
+            int j = low(c) - 'a'; // получаем индекс буквы от 0 до 25
+            if (!inMax[j] && !used[j]) { // если буквы нет в длинных словах и она ещё не добавлена
+                used[j] = true; // отмечаем букву как добавленную
+                add += low(c); // дописываем букву в строку для скобок
             }
         }
-        if (add.empty()) {
-            res += w.text;
-        } else {
-            sort(add.begin(), add.end());
-            for (char c : w.text) {
-                res += static_cast<char>(toupper(static_cast<unsigned char>(c))); // строка заглавными
+        if (add.empty()) { // если лишних букв не найдено
+            res += w.text; // оставляем слово как в исходном тексте
+        } else { // если есть буквы, которых нет в самых длинных словах
+            sort(add.begin(), add.end()); // сортируем найденные буквы
+            for (char c : w.text) { // переводим слово в верхний регистр
+                res += static_cast<char>(toupper(static_cast<unsigned char>(c))); // добавляем заглавную букву
             }
-            res += '(';
-            res += add;
-            res += ')';
+            res += '('; // открываем скобку
+            res += add; // записываем найденные буквы
+            res += ')'; // закрываем скобку
         }
-        at = w.pos + w.text.size();
+        at = w.pos + w.text.size(); // сдвигаем позицию за текущее слово
     }
-    res += s.substr(at);
-    ofstream out("output.txt");
-    out << res;
+    res += s.substr(at); // дописываем остаток исходной строки (знаки/пробелы в конце)
+    ofstream out("output.txt"); // открываем файл output.txt для записи
+    out << res; // записываем итоговый текст в файл
 }
-int main() {
-    string s = readFile("input.txt");
-    vector<Word> ws = split(s);
-    task1(ws);
-    task2(ws);
-    task3(s, ws);
-}
+int main() { // точка входа в программу
+    string s = readFile("input.txt"); // читаем входной текст из файла input.txt
+    vector<Word> ws = split(s); // разбираем текст на слова
+    task1(ws); // выполняем задачу 1
+    task2(ws); // выполняем задачу 2
+    task3(s, ws); // выполняем задачу 3
+} // конец программы
